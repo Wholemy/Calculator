@@ -1359,11 +1359,12 @@ namespace Wholemy {
 					case "sqrt": this.Value = BugNum.Sqrt(this.Value); break;
 					case "cos": this.Value = BugNum.TCos(this.Value); break;
 					case "sin": this.Value = BugNum.TSin(this.Value); break;
+					case "asin": this.Value = BugNum.TAsin(this.Value); break;
 					case "tan": this.Value = BugNum.TTan(this.Value); break;
 					case "atan": this.Value = BugNum.TAtan(this.Value); break;
 					case "atanoftantest": this.Value = BugNum.TAtanOfTanTest(this.Value, new System.Action<BugNum, int>(Dir.ProcessNum)); break;
 					case "atanoftanprev": this.Value = BugNum.TAtanOfTanPrev(this.Value, new System.Action<BugNum, int>(Dir.ProcessNum)); break;
-					case "atanoftan": this.Value = BugNum.TAtanOfTanNext(this.Value, new System.Action<BugNum, int>(Dir.ProcessNum)); break;
+					case "atanoftan": this.Value = BugNum.TAtanOfTan(this.Value); break;
 					case "pos": if (this.Value < 0) this.Value = +this.Value; break;
 					case "neg": if (this.Value >= 0) this.Value = -this.Value; break;
 					case "not": this.Value = !this.Value; break;

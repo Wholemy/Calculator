@@ -7,5 +7,5 @@
 [assembly: System.Reflection.AssemblyTrademark("Wholemy")]
 [assembly: System.Reflection.AssemblyCulture("")]
 [assembly: System.Runtime.InteropServices.ComVisible(false)]
-[assembly: System.Reflection.AssemblyVersion("2025.1029.0931.22")]
-[assembly: System.Reflection.AssemblyFileVersion("2025.1029.0931.22")]
+[assembly: System.Reflection.AssemblyVersion("2026.1226.1320.25")]
+[assembly: System.Reflection.AssemblyFileVersion("2026.1226.1320.25")]

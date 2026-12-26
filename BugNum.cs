@@ -66,6 +66,7 @@
 			return I;
 		}
 		#endregion
+		#region #method# SinCosTanGen(Int) 
 		/// <summary>Генератор опорных множителей для синусов, косинусов и тангенсов)</summary>
 		private static int SinCosTanGen(BugInt Int) {
 			uint Lap = SinCosTanLap;
@@ -89,7 +90,6 @@
 			} else {
 				Far = Div[Las - 1];
 			}
-			//var One = new BugNum(1, 1, Depth);
 			while (Far < Int) {
 				var NewDiv = new BugInt[Div.Length + 200];
 				System.Array.Copy(Div, NewDiv, Div.Length);
@@ -109,6 +109,7 @@
 			}
 			return Max;
 		}
+		#endregion
 		static BugNum() { InitDepthConsts(); }
 		public static readonly BugNum Zer = new BugNum() { Numer = 0, Venom = 1 };
 		public static readonly BugNum One = new BugNum() { Numer = 1, Venom = 1 };
@@ -269,6 +270,9 @@
 		#region #field# maxVenom 
 		private static BugInt maxVenom = BugInt.Pow(10, maxDepth);
 		#endregion
+		#region #field# maxVenom2 
+		private static BugInt maxVenom2 = BugInt.Pow(10, maxDepth * 2);
+		#endregion
 		#region #field# maxChars 
 		/// <summary>
 		/// Максимальное количество выводимых в строку символов дроби) Значение больше MaxDepth не достижимо)
@@ -303,35 +307,48 @@
 		#region #field# PIx4 
 		public static BugNum PIx4;
 		#endregion
-		#region #new# (Value) 
+		#region #new# (Value, Depth) 
 		#region #through# 
 #if TRACE
 		[System.Diagnostics.DebuggerStepThrough]
 #endif
 		#endregion
-		public BugNum(BugNum Value) : this(Value.Numer, Value.Venom) { }
+		public BugNum(BugNum Value, int Depth = -1) : this(Value.Numer, Value.Venom, Depth) { }
 		#endregion
-		#region #new# (Numer, Venom) 
+		#region #new# (Numer, Venom, Depth) 
 		/// <summary>Инициализация большого числа)</summary>
 		/// <param name="Numer">Целое если Venom меньше или равен 0, в остальных случаях это делимое)</param>
 		/// <param name="Venom">Делитель если больше или равен 1 и дробное если меньше или равен 0)</param>
-		public BugNum(BugInt Numer, BugInt Venom) {
+		/// <param name="Depth"></param>
+		public BugNum(BugInt Numer, BugInt Venom, int Depth = -1) {
 			if (Venom == 0) {
 				Venom = 1;
 			} else {
-				var MV = maxVenom;
-				if (Venom < 0) {
-					if (Venom > MV) {
+				if (Depth < 0) {
+					var MV = maxVenom;
+					if (Venom < 0) {
+						if (Venom > MV) {
+							var P = Venom / MV;
+							if (P > 1) { Venom /= P; }
+						}
+						Numer = Venom + (Numer * MV);
+						Venom = MV;
+					} else if (Venom > MV) {
 						var P = Venom / MV;
-						if (P > 1) { Venom /= P; }
+						if (P > 1) {
+							Venom /= P;
+							Numer /= P;
+						}
 					}
-					Numer = Venom + (Numer * MV);
-					Venom = MV;
-				} else if (Venom > MV) {
-					var P = Venom / MV;
-					if (P > 1) {
-						Venom /= P;
-						Numer /= P;
+				} else {
+					if (Depth == 0) { this.Numer = Numer / Venom; this.Venom = 1; return; }
+					var Max = BugInt.Pow(10, Depth);
+					if (Venom > Max) {
+						var D = Venom / Max;
+						if (D > 1) {
+							Venom /= D;
+							Numer /= D;
+						}
 					}
 				}
 				if (Venom == 0) Venom = 1;
@@ -340,8 +357,8 @@
 			this.Venom = Venom;
 		}
 		#endregion
-		#region #new# (#string # Value) 
-		public BugNum(string Value) {
+		#region #new# (#string # Value, Depth) 
+		public BugNum(string Value, int Depth = -1) {
 			if (Value == null || Value.Length == 0) { this.Venom = 0; this.Numer = 0; return; }
 			char Char;
 			var Length = Value.Length;
@@ -380,11 +397,15 @@
 			}
 			if (Count == 0) { this.Venom = 0; this.Numer = 0; return; }
 			if (Split == -1) { this.Numer = new BugInt(Minus + new string(Chars, 0, Count)); this.Venom = 1; return; }
-			var Depth = Count - Split;
-			while (Count > 0 && Depth > 0) { if (Chars[Count - 1] == '0') { Count--; Depth--; } else break; }
-			if (Depth == 0) { this.Numer = new BugInt(Minus + new string(Chars, 0, Count)); this.Venom = 1; return; }
-			if (Depth > maxDepth) { Depth = maxDepth; Count = Depth + Split; }
-			this.Numer = new BugInt(Minus + new string(Chars, 0, Count)); this.Venom = BugInt.Pow(10, Depth);
+			var CountDepth = Count - Split;
+			while (Count > 0 && CountDepth > 0) { if (Chars[Count - 1] == '0') { Count--; CountDepth--; } else break; }
+			if (CountDepth == 0) { this.Numer = new BugInt(Minus + new string(Chars, 0, Count)); this.Venom = 1; return; }
+			if (Depth < 0) {
+				if (CountDepth > maxDepth) { CountDepth = maxDepth; Count = CountDepth + Split; }
+			} else {
+				if (CountDepth > Depth) { CountDepth = Depth; Count = CountDepth + Split; }
+			}
+			this.Numer = new BugInt(Minus + new string(Chars, 0, Count)); this.Venom = BugInt.Pow(10, CountDepth);
 		}
 		#endregion
 		#region #property# GcdNum 
@@ -419,12 +440,12 @@
 		}
 		#endregion
 		#region #method# Round(Count) 
-		public BugNum Round(int Count) {
+		public BugNum Round(int Depth) {
 			var Numer = this.Numer;
 			var Venom = this.Venom;
-			if (Count == 0) return new BugNum(Numer / Venom, 1);
-			if (Count < 0) {
-				var Max = BugInt.Bit(-Count);
+			if (Depth == 0) return new BugNum() { Numer = Numer / Venom, Venom = 1 };
+			if (Depth < 0) {
+				var Max = BugInt.Bit(-Depth);
 				if (Numer > Max) {
 					var D = Venom / Max;
 					if (D > 1) {
@@ -434,7 +455,7 @@
 					}
 				}
 			} else {
-				var Max = BugInt.Pow(10, Count);
+				var Max = BugInt.Pow(10, Depth);
 				if (Venom > Max) {
 					var D = Venom / Max;
 					if (D > 1) {
@@ -443,7 +464,7 @@
 					}
 				}
 			}
-			return new BugNum(Numer, Venom);
+			return new BugNum() { Numer = Numer, Venom = Venom };
 		}
 		#endregion
 		#region #method# ToString 
@@ -497,30 +518,112 @@
 		}
 		#endregion
 		#region #operator# / 
+		#region #method# DivD(L, R) 
+		public static BugNum DivD(BugNum L, BugNum R) {
+			if (R.Numer == 0) throw new System.DivideByZeroException("R");
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * R.Venom;
+			var Venom = L.Venom * RNumer;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
+		}
+		#endregion
+		#region #method# DivD(L, R) 
+		public static BugNum DivD(BugNum L, int R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			if (R < 0) { R = -R; RMinus = true; }
+			var Numer = LNumer;
+			var Venom = L.Venom * R;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
+		}
+		#endregion
+		#region #method# Div(L, R, Depth) 
+		public static BugNum Div(BugNum L, BugNum R, int Depth = -1) {
+			if (R.Numer == 0) throw new System.DivideByZeroException("R");
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * R.Venom;
+			var Venom = L.Venom * RNumer;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
+		#region #method# Div(L, R, Depth) 
+		public static BugNum Div(BugNum L, int R, int Depth = -1) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			if (R < 0) { R = -R; RMinus = true; }
+			var Numer = LNumer;
+			var Venom = L.Venom * R;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
 		public static BugNum operator /(BugNum L, BugNum R) {
+			if (R.Numer == 0) throw new System.DivideByZeroException("R");
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * R.Venom;
+			var Venom = L.Venom * RNumer;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
+		}
+		public static BugNum operator /(BugNum L, int R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			if (R < 0) { R = -R; RMinus = true; }
+			var Numer = LNumer;
+			var Venom = L.Venom * R;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
+		}
+		#endregion
+		#region #operator# % 
+		public static BugNum Mod(BugNum L, BugNum R, int Depth = -1) {
 			if (R.Numer == 0) throw new System.DivideByZeroException("R");
 			var LMinus = false;
 			if (L < 0) { L = +L; LMinus = true; }
 			var RMinus = false;
 			if (R < 0) { R = +R; RMinus = true; }
-			var Result = new BugNum(L.Numer * R.Venom, L.Venom * R.Numer);
-			//if((LMinus && !RMinus) || (!LMinus && RMinus)) Result = -Result;
-			if (LMinus ^ RMinus) Result = -Result;
+			var Result = new BugNum(L.Numer * R.Venom, L.Venom * R.Numer, Depth);
+			Result = (L - new BugNum(Result.Numer - (Result.Numer % Result.Venom), Result.Venom, Depth) * R);
+			if (LMinus) Result = R - Result;
+			if (RMinus) Result = -Result;
 			return Result;
 		}
-		public static BugNum operator /(BugNum L, int R) {
+		public static BugNum Mod(BugNum L, int R, int Depth = -1) {
 			if (R == 0) throw new System.DivideByZeroException("R");
 			var LMinus = false;
 			if (L < 0) { L = +L; LMinus = true; }
 			var RMinus = false;
 			if (R < 0) { R = -R; RMinus = true; }
-			var Result = new BugNum(L.Numer, L.Venom * R);
-			//if((LMinus && !RMinus) || (!LMinus && RMinus)) Result = -Result;
-			if (LMinus ^ RMinus) Result = -Result;
+			var Result = new BugNum(L.Numer, L.Venom * R, Depth);
+			Result = (L - new BugNum(Result.Numer - (Result.Numer % Result.Venom), Result.Venom, Depth) * R);
+			if (LMinus) Result = R - Result;
+			if (RMinus) Result = -Result;
 			return Result;
 		}
-		#endregion
-		#region #operator# % 
 		public static BugNum operator %(BugNum L, BugNum R) {
 			if (R.Numer == 0) throw new System.DivideByZeroException("R");
 			var LMinus = false;
@@ -547,73 +650,248 @@
 		}
 		#endregion
 		#region #operator# * 
+		#region #method# MulD(L, R) 
+		public static BugNum MulD(BugNum L, BugNum R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * RNumer;
+			var Venom = R.Venom * L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
+		}
+		#endregion
+		#region #method# MulD(L, R) 
+		public static BugNum MulD(BugNum L, int R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			if (R < 0) { R = -R; RMinus = true; }
+			var Numer = LNumer * R;
+			var Venom = L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
+		}
+		#endregion
+		#region #method# Mul(L, R, Depth) 
+		public static BugNum Mul(BugNum L, BugNum R, int Depth = -1) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * RNumer;
+			var Venom = R.Venom * L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
+		#region #method# Mul(L, R, Depth) 
+		public static BugNum Mul(BugNum L, int R, int Depth = -1) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			if (R < 0) { R = -R; RMinus = true; }
+			var Numer = LNumer * R;
+			var Venom = L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
 		public static BugNum operator *(BugNum L, BugNum R) {
 			var LMinus = false;
-			if (L < 0) { L = +L; LMinus = true; }
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
 			var RMinus = false;
-			if (R < 0) { R = +R; RMinus = true; }
-			var Result = new BugNum(L.Numer * R.Numer, R.Venom * L.Venom);
-			//if((LMinus && !RMinus) || (!LMinus && RMinus)) Result = -Result;
-			if (LMinus ^ RMinus) Result = -Result;
-			return Result;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var Numer = LNumer * RNumer;
+			var Venom = R.Venom * L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
 		}
 		public static BugNum operator *(BugNum L, int R) {
 			var LMinus = false;
-			if (L < 0) { L = +L; LMinus = true; }
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
 			var RMinus = false;
 			if (R < 0) { R = -R; RMinus = true; }
-			var Result = new BugNum(L.Numer * R, L.Venom);
-			//if((LMinus && !RMinus) || (!LMinus && RMinus)) Result = -Result;
-			if (LMinus ^ RMinus) Result = -Result;
-			return Result;
+			var Numer = LNumer * R;
+			var Venom = L.Venom;
+			if (LMinus ^ RMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
 		}
 		#endregion
 		#region #operator# - 
-		public static BugNum operator -(BugNum L, BugNum R) {
+		#region #method# SubD(L, R) 
+		public static BugNum SubD(BugNum L, BugNum R) {
 			var LMinus = false;
-			if (L < 0) { L = +L; LMinus = true; }
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
 			var RMinus = false;
-			if (R < 0) { R = +R; RMinus = true; }
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
 			var OMinus = LMinus;
-			BugNum Result;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			RNumer *= L.Venom;
+			LNumer *= R.Venom;
 			if (LMinus == RMinus) {
-				if (L < R) {
-					Result = new BugNum(R.Numer * L.Venom - L.Numer * R.Venom, L.Venom * R.Venom);
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
 					OMinus = !OMinus;
 				} else {
-					Result = new BugNum(L.Numer * R.Venom - R.Numer * L.Venom, L.Venom * R.Venom);
+					Numer = LNumer - RNumer;
 				}
 			} else {
-				Result = new BugNum(L.Numer * R.Venom + R.Numer * L.Venom, L.Venom * R.Venom);
+				Numer = LNumer + RNumer;
 			}
-			if (OMinus) Result = -Result;
-			return Result;
+			if (OMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
+		}
+		#endregion
+		#region #method# Sub(L, R, Depth) 
+		public static BugNum Sub(BugNum L, BugNum R, int Depth = -1) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var OMinus = LMinus;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			RNumer *= L.Venom;
+			LNumer *= R.Venom;
+			if (LMinus == RMinus) {
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
+					OMinus = !OMinus;
+				} else {
+					Numer = LNumer - RNumer;
+				}
+			} else {
+				Numer = LNumer + RNumer;
+			}
+			if (OMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
+		public static BugNum operator -(BugNum L, BugNum R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var OMinus = LMinus;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			RNumer *= L.Venom;
+			LNumer *= R.Venom;
+			if (LMinus == RMinus) {
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
+					OMinus = !OMinus;
+				} else {
+					Numer = LNumer - RNumer;
+				}
+			} else {
+				Numer = LNumer + RNumer;
+			}
+			if (OMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
 		}
 		#endregion
 		#region #operator# + 
-		public static BugNum operator +(BugNum L, BugNum R) {
+		#region #method# AddD(L, R) 
+		public static BugNum AddD(BugNum L, BugNum R) {
 			var LMinus = false;
-			if (L < 0) { L = +L; LMinus = true; }
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
 			var RMinus = false;
-			if (R < 0) { R = +R; RMinus = true; }
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
 			var OMinus = LMinus;
-			BugNum Result;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			LNumer *= R.Venom;
+			RNumer *= L.Venom;
 			if (LMinus == RMinus) {
-				Result = new BugNum(L.Numer * R.Venom + R.Numer * L.Venom, L.Venom * R.Venom);
+				Numer = LNumer + RNumer;
 			} else {
-				if (L < R) {
-					Result = new BugNum(R.Numer * L.Venom - L.Numer * R.Venom, L.Venom * R.Venom);
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
 					OMinus = !OMinus;
 				} else {
-					Result = new BugNum(L.Numer * R.Venom - R.Numer * L.Venom, L.Venom * R.Venom);
+					Numer = LNumer - RNumer;
 				}
 			}
-			if (OMinus) Result = -Result;
-			return Result;
+			if (OMinus) Numer = -Numer;
+			return new BugNum() { Numer = Numer, Venom = Venom };
 		}
 		#endregion
-		#region #method# Pow(L, E) 
-		public static BugNum Pow(BugNum L, int E) {
+		#region #method# Add(L, R, Depth) 
+		public static BugNum Add(BugNum L, BugNum R, int Depth = -1) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var OMinus = LMinus;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			LNumer *= R.Venom;
+			RNumer *= L.Venom;
+			if (LMinus == RMinus) {
+				Numer = LNumer + RNumer;
+			} else {
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
+					OMinus = !OMinus;
+				} else {
+					Numer = LNumer - RNumer;
+				}
+			}
+			if (OMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom, Depth);
+		}
+		#endregion
+		public static BugNum operator +(BugNum L, BugNum R) {
+			var LMinus = false;
+			var LNumer = L.Numer;
+			if (LNumer < 0) { LNumer = +LNumer; LMinus = true; }
+			var RMinus = false;
+			var RNumer = R.Numer;
+			if (RNumer < 0) { RNumer = +RNumer; RMinus = true; }
+			var OMinus = LMinus;
+			BugInt Numer;
+			BugInt Venom = L.Venom * R.Venom;
+			LNumer *= R.Venom;
+			RNumer *= L.Venom;
+			if (LMinus == RMinus) {
+				Numer = LNumer + RNumer;
+			} else {
+				if (LNumer < RNumer) {
+					Numer = RNumer - LNumer;
+					OMinus = !OMinus;
+				} else {
+					Numer = LNumer - RNumer;
+				}
+			}
+			if (OMinus) Numer = -Numer;
+			return new BugNum(Numer, Venom);
+		}
+		#endregion
+		#region #method# Pow(L, E, Depth) 
+		public static BugNum Pow(BugNum L, int E, int Depth = -1) {
 			if (L.Numer == 0) return L;
 			if (E < 0) {
 				BugInt numerator = L.Numer;
@@ -623,7 +901,7 @@
 			}
 			BugInt numerator3 = BugInt.Pow(L.Numer, E);
 			BugInt denominator2 = BugInt.Pow(L.Venom, E);
-			return new BugNum(numerator3, denominator2);
+			return new BugNum(numerator3, denominator2, Depth);
 		}
 		#endregion
 		#region #implicit operator# (#double # Value) 
@@ -700,11 +978,47 @@
 #endif
 		#endregion
 		/// <summary>Оператор возвращает отридцательное значение в любом случае)</summary>
+		public static BugNum MinD(BugNum Value) {
+			return new BugNum() { Numer = -Value.Numer, Venom = Value.Venom };
+		}
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		/// <summary>Оператор возвращает отридцательное значение в любом случае)</summary>
+		public static BugNum Min(BugNum Value, int Depth = -1) {
+			return new BugNum(-Value.Numer, Value.Venom, Depth);
+		}
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		/// <summary>Оператор возвращает отридцательное значение в любом случае)</summary>
 		public static BugNum operator -(BugNum Value) {
 			return new BugNum(-Value.Numer, Value.Venom);
 		}
 		#endregion
 		#region #operator# ! (#struct # Value) 
+		/// <summary>Оператор возвращает значение с инвертированным знаком числа)</summary>
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		public static BugNum NotD(BugNum Value) {
+			return new BugNum() { Numer = !Value.Numer, Venom = Value.Venom };
+		}
+		/// <summary>Оператор возвращает значение с инвертированным знаком числа)</summary>
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		public static BugNum Not(BugNum Value, int Depth = -1) {
+			return new BugNum(!Value.Numer, Value.Venom, Depth);
+		}
 		/// <summary>Оператор возвращает значение с инвертированным знаком числа)</summary>
 		#region #through# 
 #if TRACE
@@ -722,16 +1036,34 @@
 #endif
 		#endregion
 		/// <summary>Оператор возвращает положительное значение в любом случае)</summary>
+		public static BugNum AbsD(BugNum Value) {
+			return new BugNum() { Numer = +Value.Numer, Venom = Value.Venom };
+		}
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		/// <summary>Оператор возвращает положительное значение в любом случае)</summary>
+		public static BugNum Abs(BugNum Value, int Depth = -1) {
+			return new BugNum(+Value.Numer, Value.Venom, Depth);
+		}
+		#region #through# 
+#if TRACE
+		[System.Diagnostics.DebuggerStepThrough]
+#endif
+		#endregion
+		/// <summary>Оператор возвращает положительное значение в любом случае)</summary>
 		public static BugNum operator +(BugNum Value) {
 			return new BugNum(+Value.Numer, Value.Venom);
 		}
 		#endregion
-		#region #method# SqrtDebug(S) 
-		public static BugNum SqrtDebug(BugNum S) {
+		#region #method# SqrtDebug(S, Depth) 
+		public static BugNum SqrtDebug(BugNum S, int Depth = -1) {
 			if (S == 0) return 0; if (S < 0) return 1;
 			var SS = S.Numer;
 			var VV = S.Venom;
-			var Depth = maxDepth;
+			Depth = Depth < 0 ? maxDepth : Depth;
 			var Ret = SS / VV;
 			var V = Ret;
 			if (V > 1) {
@@ -759,16 +1091,16 @@
 				}
 				Ret += M;
 			}
-			return new BugNum(Ret, VVV);
+			return new BugNum(Ret, VVV, Depth);
 		}
 		#endregion
-		#region #method# Sqrt(X, Y, Depth = MaxDepth) 
-		public static BugNum Sqrt(BugNum X, BugNum Y) {
-			var S = X * X + Y * Y;
+		#region #method# Sqrt(X, Y, Depth) 
+		public static BugNum Sqrt(BugNum X, BugNum Y, int Depth = -1) {
+			var S = AddD(MulD(X, X), MulD(Y, Y));
 			if (S == 0) return 0; if (S < 0) return 1;
 			var SS = S.Numer;
 			var VV = S.Venom;
-			var Depth = maxDepth;
+			Depth = Depth < 0 ? maxDepth : Depth;
 			var SV = SS * BugInt.Pow(10, Depth * 2) / VV;
 			if (SV > 1) {
 				var TT = SV;
@@ -776,15 +1108,15 @@
 				while (TT != XX) { TT = XX; XX = (XX + (SV / XX)) / 2u; }
 				SS = TT;
 			}
-			return new BugNum(SS, BugInt.Pow(10, Depth));
+			return new BugNum(SS, BugInt.Pow(10, Depth), Depth);
 		}
 		#endregion
-		#region #method# Sqrt(S, Depth = MaxDepth) 
-		public static BugNum Sqrt(BugNum S) {
+		#region #method# Sqrt(S, Depth) 
+		public static BugNum Sqrt(BugNum S, int Depth = -1) {
 			if (S == 0) return 0; if (S < 0) return 1;
 			var SS = S.Numer;
 			var VV = S.Venom;
-			var Depth = maxDepth;
+			Depth = Depth < 0 ? maxDepth : Depth;
 			var SV = SS * BugInt.Pow(10, Depth * 2) / VV;
 			if (SV > 1) {
 				var TT = SV;
@@ -792,7 +1124,7 @@
 				while (TT != XX) { TT = XX; XX = (XX + (SV / XX)) / 2u; }
 				SS = TT;
 			}
-			return new BugNum(SS, BugInt.Pow(10, Depth));
+			return new BugNum(SS, BugInt.Pow(10, Depth), Depth);
 		}
 		#endregion
 		#region #operator # == (#struct # L, #struct # R) 
@@ -832,12 +1164,12 @@
 		#endregion
 		#region #explicit operator # BugNum(BugInt L)
 		public static implicit operator BugNum(BugInt L) {
-			return new BugNum(L, 1);
+			return new BugNum(L, 1, -1);
 		}
 		#endregion
 		#region #explicit operator # BugNum(#int # L)
 		public static implicit operator BugNum(int L) {
-			return new BugNum(L, 1);
+			return new BugNum(L, 1, -1);
 		}
 		#endregion
 		#region #method# Rotate(CX, CY, BX, BY, AR, ED) 
@@ -1045,41 +1377,6 @@
 			return M ? -R : R;
 		}
 		#endregion
-		private static BugNum[] AtanTestDiv;
-		private static int[] AtanTestDep;
-		private static int AtanTestCnt = 0;
-		private static uint AtanTestTop = 2;
-		private static uint AtanTestBot = 3;
-		private static BugInt AtanTestTops = AtanTestTop;
-		private static BugInt AtanTestBots = AtanTestBot;
-		#region #method# AtanTestGen(Depth) 
-		public static void AtanTestGen(int Depth) {
-			var Div = AtanTestDiv;
-			var Cnt = AtanTestCnt;
-			if (Div == null) {
-				AtanTestDiv = Div = new BugNum[Depth];
-			}
-			if (Cnt > 0 && Cnt < Depth) {
-				var NewDiv = new BugNum[Depth];
-				System.Array.Copy(Div, NewDiv, Cnt);
-				Div = NewDiv;
-			}
-			var Top = AtanTestTop;
-			var Bot = AtanTestBot;
-			var Tops = AtanTestTops;
-			var Bots = AtanTestBots;
-			while (Cnt < Depth) {
-				Div[Cnt++] = new BugNum() { Numer = Tops, Venom = Bots };
-				Top += 2; Tops *= Top; Bot += 2; Bots *= Bot;
-			}
-			AtanTestDiv = Div;
-			AtanTestCnt = Cnt;
-			AtanTestTop = Top;
-			AtanTestBot = Bot;
-			AtanTestTops = Tops;
-			AtanTestBots = Bots;
-		}
-		#endregion
 		#region #method# TAtanOfTan2(Y, X) 
 		public static BugNum TAtanOfTan2(BugNum Y, BugNum X) {
 			if (X == 0) {
@@ -1098,68 +1395,68 @@
 		public static BugNum TAtanOfTan(BugNum X) {
 			if (X == 0) return 0;
 			var M = false;
-			if (X < 0) { X = +X; M = true; }
-			var Int = X.Numer / X.Venom;
-			var MD = maxDepth;
-			if (Int > 0) {
-				MD -= Int.Digits * 3;
-			} else {
-				MD -= 1;
-			}
-			if (MD > 0) {
-				var Rnd = BugInt.Pow(10, MD);
-				if (X.Venom > Rnd) {
-					var D = X.Venom / Rnd;
-					if (D > 1) {
-						X.Venom /= D;
-						X.Numer /= D;
-					}
-				}
-			} else {
-				if (MD == 0) {
-					X = Int;
-				} else {
-					return BugNum.Nan;
-				}
-			}
+			if (X < 0) { X = AbsD(X); M = true; }
+			//var Int = X.Numer / X.Venom;
+			//var MD = maxDepth;
+			//if (Int > 0) {
+			//	MD -= Int.Digits * 3;
+			//} else {
+			//	MD -= 1;
+			//}
+			//if (MD > 0) {
+			//	var Rnd = BugInt.Pow(10, MD);
+			//	if (X.Venom > Rnd) {
+			//		var D = X.Venom / Rnd;
+			//		if (D > 1) {
+			//			X.Venom /= D;
+			//			X.Numer /= D;
+			//		}
+			//	}
+			//} else {
+			//	if (MD == 0) {
+			//		X = Int;
+			//	} else {
+			//		return BugNum.Nan;
+			//	}
+			//}
 			var A1 = X < new BugNum(3, 4);
 			var R = TAtan1Next(X, A1);
 			var tan = TTan(R);
 			if (tan == 0) return BugNum.Nan;
-			var dif = X - tan;
+			var dif = SubD(X, tan);
 			BugNum sum = dif;
 			BugNum pre = 0;
 			BugNum nex = R;
 			while (dif > 0 && pre != nex) {
 				pre = nex;
-				R = TAtan1Next(X + sum, A1);
+				R = TAtan1Next(AddD(X, sum), A1);
 				nex = R;
 				tan = TTan(R);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			pre = 0;
 			nex = R;
 			while (dif < 0 && pre != nex) {
 				pre = nex;
-				R = TAtan1Next(X + sum, A1);
+				R = TAtan1Next(AddD(X, sum), A1);
 				nex = R;
 				tan = TTan(R);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			pre = 0;
 			nex = R;
 			while (dif > 0 && pre != nex) {
 				pre = nex;
-				R = TAtan1Next(X + sum, A1);
+				R = TAtan1Next(AddD(X, sum), A1);
 				nex = R;
 				tan = TTan(R);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			return M ? -R : +R;
 		}
@@ -1201,76 +1498,77 @@
 		public static BugNum TAtanOfTanNext(BugNum X, System.Action<BugNum, int> O) {
 			if (X == 0) return 0;
 			var M = false;
-			if (X < 0) { X = +X; M = true; }
-			var Int = X.Numer / X.Venom;
-			var MD = maxDepth;
-			if (Int > 0) {
-				MD -= Int.Digits * 3;
-			} else {
-				MD -= 1;
-			}
-			if (MD > 0) {
-				var Rnd = BugInt.Pow(10, MD);
-				if (X.Venom > Rnd) {
-					var D = X.Venom / Rnd;
-					if (D > 1) {
-						X.Venom /= D;
-						X.Numer /= D;
-					}
-				}
-			} else {
-				if (MD == 0) {
-					X = Int;
-				} else {
-					return BugNum.Nan;
-				}
-			}
+			if (X < 0) { X = AbsD(X); M = true; }
+			//var Int = X.Numer / X.Venom;
+			//var MD = maxDepth;
+			//if (Int > 0) {
+			//	MD -= Int.Digits * 3;
+			//} else {
+			//	MD -= 1;
+			//}
+			//if (MD > 0) {
+			//	var Rnd = BugInt.Pow(10, MD);
+			//	if (X.Venom > Rnd) {
+			//		var D = X.Venom / Rnd;
+			//		if (D > 1) {
+			//			X.Venom /= D;
+			//			X.Numer /= D;
+			//		}
+			//	}
+			//} else {
+			//	if (MD == 0) {
+			//		X = Int;
+			//	} else {
+			//		return BugNum.Nan;
+			//	}
+			//}
 			var A1 = X < new BugNum(3, 4);
 			var R = TAtan1Next(X, A1);
 			O(R, 0);
 			var tan = TTan(R);
 			if (tan == 0) return BugNum.Nan;
-			var dif = X - tan;
+
+			var dif = SubD(X, tan);
 			BugNum E = R;
 			BugNum sum = dif;
 			BugNum pre = 0;
 			BugNum nex = R;
 			while (dif > 0 && pre != nex) {
 				pre = nex;
-				E = TAtan1Next(X + sum, A1);
+				E = TAtan1Next(AddD(X, sum), A1);
 				O(M ? -E : +E, EqualDigits(R, E));
 				R = E;
 				nex = E;
 				tan = TTan(E);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			pre = 0;
 			nex = R;
 			while (dif < 0 && pre != nex) {
 				pre = nex;
-				E = TAtan1Next(X + sum, A1);
+				E = TAtan1Next(AddD(X, sum), A1);
 				O(M ? -E : +E, EqualDigits(R, E));
 				R = E;
 				nex = E;
 				tan = TTan(E);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			pre = 0;
 			nex = R;
 			while (dif > 0 && pre != nex) {
 				pre = nex;
-				E = TAtan1Next(X + sum, A1);
+				E = TAtan1Next(AddD(X, sum), A1);
 				O(M ? -E : +E, EqualDigits(R, E));
 				R = E;
 				nex = E;
 				tan = TTan(E);
 				if (tan == 0) return BugNum.Nan;
-				dif = X - tan;
-				sum += dif;
+				dif = SubD(X, tan);
+				sum = AddD(sum, dif);
 			}
 			return M ? -R : +R;
 		}
@@ -1280,20 +1578,27 @@
 		public static BugNum TAtan1Next(BugNum X, bool A) {
 			if (X == 0) return 0;
 			var M = false;
-			if (X < 0) { X = +X; M = true; }
+			if (X < 0) { X = AbsD(X); M = true; }
 			var I = false;
-			if ((A && X > BugNum.One) || (!A && X > BugNum.V05)) { X = BugNum.One / X; I = true; }
+			if (/*(A && X > BugNum.One) || (!A && X > BugNum.V05)*/X > BugNum.One) { X = DivD(BugNum.One, X); I = true; }
 			if (X == 0) return 0;
-			var XX = X * X;
-			var Y = XX / (1 + XX);
+			var Dep = maxDepth * 2;
+			var XX = MulD(X, X);
+			var Y = DivD(XX, AddD(XX, 1));
 			var YY = Y;
 			var R = BugNum.One;
-			var m = (maxDepth * 2 - maxDepth / 4) + 40;//maxDepth / 2 + 40;
-			if (AtanTestDiv == null || AtanTestCnt < m) AtanTestGen(m);
-			for (int i = 0; i < m; i++) {
-				R += AtanTestDiv[i] * YY; YY *= Y;
-			}
-			R *= Y / X;
+			uint Top = 2;
+			uint Bot = 3;
+			BugInt Tops = Top;
+			BugInt Bots = Bot;
+			BugNum Ret = 0;
+			do {
+				var End = new BugNum() { Numer = Tops, Venom = Bots };
+				Top += 2; Tops *= Top; Bot += 2; Bots *= Bot;
+				Ret = End * YY; YY *= Y;
+				R += Ret;
+			} while (YY > BugNum.Zer);
+			R = MulD(R, DivD(Y, X));
 			if (I) R = PId2 - R;
 			return M ? -R : R;
 		}
@@ -1303,54 +1608,67 @@
 		public static BugNum TAtan(BugNum X) {
 			if (X == 0) return 0;
 			var M = false;
-			if (X < 0) { X = +X; M = true; }
-			var Int = X.Numer / X.Venom;
-			var MD = maxDepth;
-			if (Int > 0) {
-				MD -= Int.Digits * 3;
-			} else {
-				MD -= 1;
-			}
-			if (MD > 0) {
-				var Rnd = BugInt.Pow(10, MD);
-				if (X.Venom > Rnd) {
-					var D = X.Venom / Rnd;
-					if (D > 1) {
-						X.Venom /= D;
-						X.Numer /= D;
-					}
-				}
-			} else {
-				if (MD == 0) {
-					X = Int;
-				} else {
-					return BugNum.Nan;
-				}
-			}
+			if (X < 0) { X = AbsD(X); M = true; }
+			//var Int = X.Numer / X.Venom;
+			//var MD = maxDepth;
+			//if (Int > 0) {
+			//	MD -= Int.Digits * 3;
+			//} else {
+			//	MD -= 1;
+			//}
+			//if (MD > 0) {
+			//	var Rnd = BugInt.Pow(10, MD);
+			//	if (X.Venom > Rnd) {
+			//		var D = X.Venom / Rnd;
+			//		if (D > 1) {
+			//			X.Venom /= D;
+			//			X.Numer /= D;
+			//		}
+			//	}
+			//} else {
+			//	if (MD == 0) {
+			//		X = Int;
+			//	} else {
+			//		return BugNum.Nan;
+			//	}
+			//}
+
 			var L = false;
 			var V = 0;
+			var Int = X.Numer / X.Venom;
 			BugNum R = 0;
-			if (X >= 10) { L = true; X = 1.0 / X; goto Next; }
-			V = (int)(X * 8);
-			if (V < 0) V++;
-			var XX = V / new BugNum(8);
-			X = (X - XX) / (X * XX + 1);
+			if (X >= BugNum.One) {
+				L = true; X = DivD(BugNum.One, X);
+				goto Next;
+			}
+			//V = (int)(MulD(X, 8));
+			//if (V < 0) V++;
+			//var XX = DivD(V, 8);
+			//X = DivD(SubD(X, XX), AddD(MulD(X, XX), 1));
 		Next:
 			if (X > 0) {
-				XX = X * X;
-				var Y = XX / (1 + XX);
+				var XX = MulD(X, X);
+				var Y = DivD(XX, AddD(BugNum.One, XX));
+				var YX = DivD(Y, X);
 				var YY = Y;
+				
 				R = BugNum.One;
-				var m = maxDepth / 2;
-				if (AtanTestDiv == null || AtanTestCnt < m) AtanTestGen(m);
-				for (int i = 0; i < m; i++) {
-					R += AtanTestDiv[i] * YY; YY *= Y;
-				}
-				R *= Y / X;
+				uint Top = 2;
+				uint Bot = 3;
+				BugInt Tops = Top;
+				BugInt Bots = Bot;
+				BugNum Ret = 0;
+				do {
+					var End = new BugNum() { Numer = Tops, Venom = Bots };
+					Top += 2; Tops *= Top; Bot += 2; Bots *= Bot;
+					Ret = End * YY; YY *= Y;
+					R += Ret;
+				} while (YY > BugNum.Zer);
+				R *= YX;
 			}
-			if (V > 0) {
-				R += Atan0125[--V];
-			}
+			//if (V > 0) {
+			//	R += Atan0125[--V];
+			//}
 			//XX = X * X;
 			//var C = (((13852575 * XX + 216602100) * XX + 891080190) * XX + 1332431100) * XX + 654729075;
 			//var B = ((((893025 * XX + 49116375) * XX + 425675250) * XX + 1277025750) * XX + 1550674125) * XX + 654729075;
@@ -1377,25 +1695,25 @@
 		#endregion
 		#region #method# TAsin(X) 
 		public static BugNum TAsin(BugNum X) {
-			if (X < 0) X = +X;
+			if (X < 0) X = AbsD(X);
 			if (X > 1) return 1;
-			return TAtan2(X, Sqrt(1 - X * X, 17));
+			return TAtan2(X, Sqrt(SubD(1, MulD(X, X))));
 		}
 		#endregion
 		#region #method# TCos(X) 
 		public static BugNum TCos(BugNum X) {
-			if (X < 0) { X = +X; }
+			if (X < 0) { X = AbsD(X); }
 			if (X > PIx2) {
-				var XP = X / PIx2;
-				X = PIx2 * (XP - (int)XP);
+				var XP = DivD(X, PIx2);
+				X = MulD(PIx2, SubD(XP, (int)XP));
 			}
 			var M = (X > PId2 && X <= PId2x3);
-			var XX = X * X;
+			var XX = MulD(X, X);
 			var XXX = XX;
-			var R = 1 - (XX / 2);
+			var R = SubD(1, DivD(XX, 2));
 			var I = 0;
 			var J = 0;
-			var maxVenom = BugNum.maxVenom;
+			var maxVenom = BugNum.maxVenom * 3;
 			var Max = SinCosTanLow > maxVenom ? SinCosTanMax : SinCosTanGen(maxVenom);
 			var Div = SinCosTanDiv;
 			var One = BugNum.One;
@@ -1411,26 +1729,26 @@
 				XXB /= B;
 				R -= XXB;
 			}
-			if (R < 0) R = +R;
-			if (M) R = -R;
+			if (R < 0) R = AbsD(R);
+			if (M) R = MinD(R);
 			return R;
 		}
 		#endregion
 		#region #method# TSin(X) 
 		public static BugNum TSin(BugNum X) {
 			X -= PId2;
-			if (X < 0) { X = +X; }
+			if (X < 0) { X = AbsD(X); }
 			if (X > PIx2) {
-				var XP = X / PIx2;
-				X = PIx2 * (XP - (int)XP);
+				var XP = DivD(X, PIx2);
+				X = MulD(PIx2, SubD(XP, (int)XP));
 			}
 			var M = (X > PId2 && X <= PId2x3);
-			var XX = X * X;
+			var XX = MulD(X, X);
 			var XXX = XX;
-			var R = 1 - (XX / 2);
+			var R = SubD(1, DivD(XX, 2));
 			var I = 0;
 			var J = 0;
-			var maxVenom = BugNum.maxVenom;
+			var maxVenom = BugNum.maxVenom * 3;
 			var Max = SinCosTanLow > maxVenom ? SinCosTanMax : SinCosTanGen(maxVenom);
 			var Div = SinCosTanDiv;
 			var One = BugNum.One;
@@ -1456,20 +1774,20 @@
 			var S = false;
 			var C = new BugNum(0);
 		Next:
-			if (S) X -= PId2;
+			if (S) X = SubD(X, PId2);
 			var x = X;
-			if (x < 0) { x = -x; }
+			if (x < 0) { x = MinD(x); }
 			if (x > PIx2) {
-				var XP = x / PIx2;
-				x = PIx2 * (XP - (int)XP);
+				var XP = DivD(x, PIx2);
+				x = MulD(PIx2, SubD(XP, (int)XP));
 			}
 			var M = (x > PId2 && x <= PId2x3);
-			var XX = x * x;
+			var XX = MulD(x, x);
 			var XXX = XX;
-			var R = 1 - (XX / 2);
+			var R = SubD(1, DivD(XX, 2));
 			var I = 0;
 			var J = 0;
-			var maxVenom = BugNum.maxVenom;
+			var maxVenom = BugNum.maxVenom * 3;
 			var Max = SinCosTanLow > maxVenom ? SinCosTanMax : SinCosTanGen(maxVenom);
 			var Div = SinCosTanDiv;
 			var One = BugNum.One;
@@ -1498,62 +1816,62 @@
 			var S = false;
 			BugNum C = 0;
 		Next:
-			if (S) X -= PId2;
+			if (S) X = SubD(X, PId2);
 			var x = X;
-			if (x < 0) { x = +x; }
+			if (x < 0) { x = AbsD(x); }
 			if (x > PIx2) {
-				var XP = x / PIx2;
-				x = PIx2 * (XP - (int)XP);
+				var XP = DivD(x, PIx2);
+				x = MulD(PIx2, SubD(XP, (int)XP));
 			}
 			var M = (x > PId2 && x <= PId2x3);
-			var XX = x * x;
+			var XX = MulD(x, x);
 			var XXX = XX;
-			var R = 1 - (XX / 2);
+			var R = SubD(1, DivD(XX, 2));
 			var I = 0;
 			var J = 0;
-			var maxVenom = BugNum.maxVenom;
+			var maxVenom = BugNum.maxVenom*3;
 			var Max = SinCosTanLow > maxVenom ? SinCosTanMax : SinCosTanGen(maxVenom);
-			var Div = SinCosTanDiv;
+			var sctDiv = SinCosTanDiv;
 			var One = BugNum.One;
 			while (I++ < Max) {
-				var XXA = XXX *= XX;
-				var A = Div[J++];
-				XXA /= A;
-				R += XXA;
+				var XXA = (XXX = XXX * XX);
+				var A = sctDiv[J++];
+				XXA = XXA / A;
+				R = R + XXA;
 				if (I == Max) { break; }
 				if (A > maxVenom) { break; }
-				var XXB = XXX *= XX;
-				var B = Div[J++];
-				XXB /= B;
-				R -= XXB;
+				var XXB = (XXX = XXX * XX);
+				var B = sctDiv[J++];
+				XXB = XXB / B;
+				R = R - XXB;
 			}
 			if (R < 0) R = +R;
 			if (M) R = -R;
 			if (!S) { C = R; S = true; goto Next; }
-			R /= C;
-			var Int = R.Numer / R.Venom;
-			var MD = maxDepth;
-			if (Int > 0) {
-				MD -= Int.Digits * 3;
-			} else {
-				MD -= 1;
-			}
-			if (MD > 0) {
-				var Rnd = BugInt.Pow(10, MD);
-				if (R.Venom > Rnd) {
-					var D = R.Venom / Rnd;
-					if (D > 1) {
-						R.Venom /= D;
-						R.Numer /= D;
-					}
-				}
-			} else {
-				if (MD == 0) {
-					R = Int;
-				} else {
-					return BugNum.Nan;
-				}
-			}
+			R = R / C;
+			//var Int = R.Numer / R.Venom;
+			//var MD = maxDepth * 2;
+			//if (Int > 0) {
+			//	MD -= Int.Digits * 3;
+			//} else {
+			//	MD -= 1;
+			//}
+			//if (MD > 0) {
+			//	var Rnd = BugInt.Pow(10, MD);
+			//	if (R.Venom > Rnd) {
+			//		var D = R.Venom / Rnd;
+			//		if (D > 1) {
+			//			R.Venom /= D;
+			//			R.Numer /= D;
+			//		}
+			//	}
+			//} else {
+			//	if (MD == 0) {
+			//		R = Int;
+			//	} else {
+			//		return BugNum.Nan;
+			//	}
+			//}
 			return R;
 		}
 		#endregion

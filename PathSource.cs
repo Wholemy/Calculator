@@ -91,16 +91,11 @@
 		/// <summary>Максимальная вычисленная длина множителей)</summary>
 		private static int SinCosTanMax;
 		#endregion
-		#region #field# SinCosTanDiv 
-		///// <summary>Массив пар целочисленных делителей, в двое больше чем максимальная длина)</summary>
-		//private static uint[][] SinCosTanDiv;
-		#endregion
 		#region #method# SinCosTanGen 
 		/// <summary>Генератор опорных множителей и целочисленных множителей для синусов, косинусов и тангенсов)</summary>
 		private static int SinCosTanGen() {
 			uint P = 3;
 			var A = new double[200];
-			//var B = new uint[200][];
 			var I = 0;
 			var FA = new uint[100];
 			var FF = 2ul;
@@ -109,28 +104,20 @@
 			while (I < 100 && FI < 98) {
 				var PP = (P++ * P++); var FP = FF * PP;
 				if (FP > uint.MaxValue) { FA[++FI] = (uint)(FF = PP); } else { FA[FI] = (uint)(FF = FP); }
-				//var BA = new uint[FI + 1];
-				//System.Array.Copy(FA, BA, FI + 1);
 				var XA = 1.0;
 				for (var fi = 0; fi <= FI; fi++) { XA /= FA[fi]; }
 				PP = (P++ * P++); FP = FF * PP;
 				if (FP > uint.MaxValue) { FA[++FI] = (uint)(FF = PP); } else { FA[FI] = (uint)(FF = FP); }
-				//var BB = new uint[FI + 1];
-				//System.Array.Copy(FA, BB, FI + 1);
 				var XB = 1.0;
 				for (var fi = 0; fi <= FI; fi++) { XB /= FA[fi]; }
 				if (XA == 0 || XB == 0) break;
-				//B[J] = BA;
 				A[J++] = XA;
-				//B[J] = BB;
 				A[J++] = XB;
 				I++;
 			}
 			SinCosTanMax = I;
 			System.Array.Resize(ref A, J);
 			SinCosTanMul = A;
-			//System.Array.Resize(ref B, J);
-			//SinCosTanDiv = B;
 			return I;
 		}
 		#endregion
